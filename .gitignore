@@ -6,7 +6,7 @@ weights/
 *.bin
 *.safetensors
 data/
-datasets/
+/datasets/
 
 # 文档与临时文件
 *.docx
