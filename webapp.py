@@ -51,8 +51,10 @@ def load_model():
         if model is not None: return
         ckpt_path = MODEL_CKPT
         if not os.path.exists(ckpt_path):
-            from huggingface_hub import hf_hub_download
-            ckpt_path = hf_hub_download(repo_id="yermandy/deepfake-detection", filename="model.ckpt", local_dir="weights")
+            raise FileNotFoundError(
+                f"Model checkpoint not found: {ckpt_path}. "
+                "Place the trained checkpoint under weights/ or set MODEL_PATH."
+            )
         t0 = time.time()
         ckpt = torch.load(ckpt_path, map_location="cpu")
         m = DeepfakeDetectionModel(Config(**ckpt["hyper_parameters"]))
