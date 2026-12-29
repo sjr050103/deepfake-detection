@@ -8,13 +8,16 @@ from transformers.models.clip.modeling_clip import CLIPVisionTransformer
 
 
 def _resolve_model(model_name: str) -> str:
-    """If a local copy exists, use it. Otherwise fall back to HF cache (local_files_only)."""
+    """Resolve a CLIP model name to its local config directory under weights/."""
     if "/" not in model_name:
         return model_name  # already a local path
     local_dir = os.path.join("weights", model_name.split("/")[-1])
     if os.path.isdir(local_dir) and os.path.exists(os.path.join(local_dir, "config.json")):
         return local_dir
-    return model_name
+    raise FileNotFoundError(
+        f"Local CLIP config not found: {local_dir}. "
+        "Keep weights/clip-vit-large-patch14/ (config.json, preprocessor_config.json, tokenizer files) in place."
+    )
 
 
 def _build_vision_from_config(model_name: str):

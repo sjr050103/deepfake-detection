@@ -21,4 +21,3 @@ fastapi
 uvicorn[standard]
 python-multipart
 Pillow
-huggingface_hub

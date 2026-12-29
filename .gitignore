@@ -1,5 +1,7 @@
-# 权重与数据（不入库）
-weights/
+# 权重与数据（ckpt 由 Releases 分发，不入 git 仓库）
+weights/*
+!weights/clip-vit-large-patch14/
+!weights/clip-vit-large-patch14/**
 *.ckpt
 *.pth
 *.pt

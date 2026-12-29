@@ -21,9 +21,24 @@ src/
   losses/        损失函数
   attacks/       对抗攻击与对抗训练模块（独立于检测主干）
   utils/         配置、日志、检查点工具
+weights/
+  clip-vit-large-patch14/   模型结构与预处理配置（config、tokenizer 文件）
 webapp.py        FastAPI 服务：单张 / 批量检测、热力图、报告、健康检查
 frontend.html    检测前端页面
 ```
+
+## 模型权重
+
+模型权重为自训产物，体积较大，通过 GitHub Releases 分发（不在 git 仓库内）：
+
+| 文件 | 说明 |
+|---|---|
+| `facebook_lntuning_v2.ckpt` | 检测模型（CLIP ViT-L/14 + LN-tuning） |
+| `model_adv_v4_f.ckpt` / `model_adv_v4_r.ckpt` | 对抗防御 v4 双模型 |
+
+下载地址：<https://github.com/sjr050103/deepfake-detection/releases/tag/weights-v1>
+
+将下载的 `*.ckpt` 放入 `weights/` 目录即可运行（检测模型路径可用环境变量 `MODEL_PATH` 覆盖）；缺少对应 ckpt 时服务会直接报错提示，不会联网下载。
 
 ## 运行
 
@@ -32,4 +47,4 @@ pip install -r requirements.txt
 python webapp.py            # http://localhost:8765
 ```
 
-模型权重为自训产物，不随仓库分发：将训练得到的 `facebook_lntuning_v2.ckpt` 放入 `weights/` 目录（或用环境变量 `MODEL_PATH` 指定路径）后启动；缺失时服务会直接报错提示，不联网下载。
+`weights/clip-vit-large-patch14/` 下的模型结构配置与 tokenizer 文件已随仓库提供，离线即可构建模型，无需联网下载主干。
