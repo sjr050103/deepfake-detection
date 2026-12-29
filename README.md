@@ -32,4 +32,4 @@ pip install -r requirements.txt
 python webapp.py            # http://localhost:8765
 ```
 
-模型权重不随仓库分发。默认读取 `weights/facebook_lntuning_v2.ckpt`（可用环境变量 `MODEL_PATH` 指定），缺失时尝试从 HuggingFace 下载。
+模型权重为自训产物，不随仓库分发：将训练得到的 `facebook_lntuning_v2.ckpt` 放入 `weights/` 目录（或用环境变量 `MODEL_PATH` 指定路径）后启动；缺失时服务会直接报错提示，不联网下载。
