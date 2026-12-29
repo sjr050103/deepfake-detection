@@ -34,7 +34,6 @@ class Head(str, Enum):
 
 
 class Backbone(str, Enum):
-    # https://huggingface.co/docs/transformers/en/model_doc/clip
     CLIP_B_16 = "openai/clip-vit-base-patch16"
     CLIP_B_32 = "openai/clip-vit-base-patch32"
     CLIP_L_14 = "openai/clip-vit-large-patch14"

@@ -234,8 +234,7 @@ class FaceParser:
 
         if not os.path.exists(model_path):
             logger.warning(
-                "SegFace weights not found at %s — using OpenCV fallback. "
-                "Download from: https://huggingface.co/kartiknarayan/SegFace",
+                "SegFace weights not found at %s — using OpenCV fallback.",
                 model_path)
             self._loaded = False
             return

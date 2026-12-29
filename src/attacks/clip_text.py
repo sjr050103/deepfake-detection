@@ -63,10 +63,11 @@ class CLIPTextGuidance:
             self._text_model = CLIPTextModelWithProjection.from_pretrained(
                 self._model_name, local_files_only=True
             )
-        except Exception:
-            logger.info("Downloading CLIP text model (first time may take a moment)...")
-            self._tokenizer = CLIPTokenizer.from_pretrained(self._model_name)
-            self._text_model = CLIPTextModelWithProjection.from_pretrained(self._model_name)
+        except Exception as e:
+            raise FileNotFoundError(
+                f"Local CLIP text model not found: {self._model_name}. "
+                "Place it under weights/clip-vit-large-patch14 or in the local model cache."
+            ) from e
 
         self._text_model.to(self.device)
         self._text_model.eval()
@@ -76,8 +77,11 @@ class CLIPTextGuidance:
         # 加载 visual_projection 用于将 ViT 1024-dim 特征投影到 text embedding 空间
         try:
             clip = CLIPModel.from_pretrained(self._model_name, local_files_only=True)
-        except Exception:
-            clip = CLIPModel.from_pretrained(self._model_name)
+        except Exception as e:
+            raise FileNotFoundError(
+                f"Local CLIP model not found: {self._model_name}. "
+                "Place it under weights/clip-vit-large-patch14 or in the local model cache."
+            ) from e
         # visual_projection: nn.Linear(vision_dim -> proj_dim), 保持 module 形式
         self._visual_projection = clip.visual_projection.to(self.device)
         self._visual_projection.eval()
