@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DeepFake Detection</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.0/dist/chart.umd.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:linear-gradient(135deg,#0f172a,#1e293b);color:#e2e8f0;min-height:100vh}
+.header{background:rgba(15,23,42,0.8);backdrop-filter:blur(10px);border-bottom:1px solid rgba(255,255,255,0.05);padding:1rem 2rem;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100}
+.header-left{display:flex;align-items:center;gap:1rem}
+.logo{width:40px;height:40px;background:linear-gradient(135deg,#3b82f6,#8b5cf6);border-radius:8px;display:flex;align-items:center;justify-content:center;font-weight:bold;font-size:1.2rem}
+.container{max-width:1100px;margin:0 auto;padding:2rem}
+.hero{text-align:center;margin-bottom:2rem}
+.hero h1{font-size:2.5rem;font-weight:800;margin-bottom:0.5rem;background:linear-gradient(135deg,#60a5fa,#a78bfa);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.hero p{color:#94a3b8;font-size:1.1rem}
+.card{background:rgba(30,41,59,0.7);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,0.08);border-radius:16px;padding:2rem;margin-bottom:1.5rem}
+.tabs{display:flex;gap:0;margin-bottom:1.5rem;background:rgba(0,0,0,0.2);border-radius:10px;padding:3px}
+.tab{flex:1;padding:0.6rem 1rem;border:none;border-radius:8px;font-weight:600;font-size:0.9rem;cursor:pointer;transition:all 0.2s;background:transparent;color:#94a3b8}
+.tab.active{background:#3b82f6;color:white;box-shadow:0 2px 10px rgba(59,130,246,0.3)}
+.tab:hover:not(.active){color:#e2e8f0}
+.upload-zone{border:2px dashed rgba(255,255,255,0.15);border-radius:12px;padding:3rem 2rem;text-align:center;cursor:pointer;transition:all 0.3s}
+.upload-zone:hover,.upload-zone.dragover{border-color:#3b82f6;background:rgba(59,130,246,0.08)}
+.upload-zone.has-image{padding:0;border-style:solid}
+.upload-zone img{max-width:100%;max-height:400px;border-radius:10px;display:block;margin:0 auto}
+.upload-icon{width:64px;height:64px;margin:0 auto 1rem;background:rgba(59,130,246,0.1);border-radius:50%;display:flex;align-items:center;justify-content:center}
+.btn{display:inline-flex;align-items:center;gap:0.5rem;padding:0.75rem 1.5rem;border-radius:8px;font-weight:600;font-size:1rem;border:none;cursor:pointer;transition:all 0.2s}
+.btn-primary{background:linear-gradient(135deg,#3b82f6,#2563eb);color:white}
+.btn-primary:hover{transform:scale(1.02);box-shadow:0 4px 20px rgba(59,130,246,0.4)}
+.btn-primary:disabled,.btn-success:disabled{opacity:0.5;cursor:not-allowed;transform:none;box-shadow:none}
+.btn-success{background:linear-gradient(135deg,#22c55e,#16a34a);color:white}
+.btn-success:hover{transform:scale(1.02);box-shadow:0 4px 20px rgba(34,197,94,0.4)}
+.btn-danger{background:linear-gradient(135deg,#ef4444,#dc2626);color:white}
+.btn-danger:hover{transform:scale(1.02);box-shadow:0 4px 20px rgba(239,68,68,0.4)}
+.btn-secondary{background:rgba(255,255,255,0.1);color:#e2e8f0}
+.btn-secondary:hover{background:rgba(255,255,255,0.15)}
+.actions-row{display:flex;gap:0.75rem;justify-content:center;margin-top:1rem;flex-wrap:wrap}
+.loading{text-align:center;padding:2rem}
+.spinner{width:40px;height:40px;border:3px solid rgba(59,130,246,0.2);border-top-color:#3b82f6;border-radius:50%;animation:spin 0.8s linear infinite;margin:0 auto 1rem}
+@keyframes spin{to{transform:rotate(360deg)}}
+.result-verdict{text-align:center;padding:1.5rem;border-radius:12px;margin-bottom:1.5rem}
+.result-verdict.fake{background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.3)}
+.result-verdict.real{background:rgba(34,197,94,0.1);border:1px solid rgba(34,197,94,0.3)}
+.hidden{display:none!important}
+.error-box{background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.2);border-radius:8px;padding:1rem;margin:1rem 0;color:#fca5a5}
+.results-summary{display:grid;grid-template-columns:repeat(4,1fr);gap:1rem;margin-bottom:1.5rem}
+.stat-box{text-align:center;padding:1rem;border-radius:8px;background:rgba(0,0,0,0.2)}
+.stat-value{font-size:1.5rem;font-weight:700}
+.stat-label{font-size:0.8rem;color:#94a3b8;margin-top:0.25rem}
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;padding:0.75rem 1rem;border-bottom:1px solid rgba(255,255,255,0.1);color:#94a3b8;font-size:0.8rem;text-transform:uppercase;letter-spacing:0.05em}
+td{padding:0.75rem 1rem;border-bottom:1px solid rgba(255,255,255,0.05);font-size:0.9rem}
+tr:hover td{background:rgba(255,255,255,0.03)}
+.badge{padding:0.15rem 0.6rem;border-radius:999px;font-size:0.75rem;font-weight:600}
+.badge-fake{background:rgba(239,68,68,0.15);color:#fca5a5}
+.badge-real{background:rgba(34,197,94,0.15);color:#86efac}
+.mode-btn{transition:all 0.2s;color:#94a3b8;background:transparent;padding:0.3rem 0.8rem;border:none;border-radius:6px;font-size:0.8rem;font-weight:600;cursor:pointer}
+.mode-btn.mode-active{background:#3b82f6;color:white}
+.viz-btn{transition:all 0.2s;padding:0.3rem 1rem;border:none;border-radius:6px;font-size:0.85rem;font-weight:600;cursor:pointer;background:transparent;color:#94a3b8}
+.viz-btn.viz-active{background:#3b82f6!important;color:white!important}
+.bar-bg{height:6px;background:rgba(255,255,255,0.1);border-radius:3px;overflow:inline-block;width:80px;vertical-align:middle;margin-right:6px}
+.bar-fill{height:100%;border-radius:3px;transition:width 0.5s}
+.progress-wrap{max-width:400px;margin:0 auto}
+.progress-bar-bg{height:8px;background:rgba(255,255,255,0.1);border-radius:4px;overflow:hidden}
+.progress-bar-fill{height:100%;width:0%;background:linear-gradient(90deg,#3b82f6,#8b5cf6);border-radius:4px;transition:width 0.3s}
+@media(max-width:640px){.container{padding:1rem}.hero h1{font-size:1.8rem}.results-summary{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<div class="header">
+  <div class="header-left">
+    <div class="logo">DF</div>
+    <span style="font-weight:700">DeepFake Detection</span>
+  </div>
+</div>
+
+<div class="container">
+  <div class="hero">
+    <h1>Detect AI-Generated Faces</h1>
+    <p>Upload images to analyze with CLIP-based deepfake detection &middot; 1-2s per image</p>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" onclick="switchMode('single')" id="tabSingle">Single Image</button>
+    <button class="tab" onclick="switchMode('batch')" id="tabBatch">Batch Test</button>
+  </div>
+
+  <!-- SINGLE MODE -->
+  <div id="singleMode">
+    <div class="card">
+      <div class="upload-zone" id="uploadZone">
+        <div id="uploadPlaceholder">
+          <div class="upload-icon"><svg width="32" height="32" fill="none" stroke="#3b82f6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path></svg></div>
+          <p style="font-size:1.1rem;font-weight:600">Click to Upload or Drag &amp; Drop</p>
+          <p style="color:#94a3b8;font-size:0.9rem;margin-top:0.5rem">JPG, PNG (max 50MB)</p>
+        </div>
+        <div id="previewArea" class="hidden"></div>
+      </div>
+      <input type="file" id="fileInput" accept="image/*" style="display:none">
+      <div class="actions-row" style="display:flex;align-items:center;gap:1rem;flex-wrap:wrap">
+        <button class="btn btn-primary" id="analyzeBtn" disabled onclick="analyze()">
+          <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg>
+          Analyze
+        </button>
+      </div>
+    </div>
+
+    <div id="loadingSection" class="hidden"><div class="card loading"><div class="spinner"></div><p style="color:#94a3b8">Analyzing...</p></div></div>
+    <div id="errorSection" class="hidden"><div class="error-box" id="errorMessage"></div></div>
+
+    <div id="resultSection" class="hidden">
+      <div class="result-verdict" id="verdictBox">
+        <div style="font-size:3rem;font-weight:800" id="verdictText"></div>
+        <div style="font-size:1.1rem;margin-top:0.5rem" id="confidenceText"></div>
+      </div>
+
+      <div class="tabs" style="margin-bottom:1rem">
+        <button class="tab active" onclick="switchResultTab('score')" id="tabScore">Score</button>
+        <button class="tab" onclick="switchResultTab('attack')" id="tabAttack">Attack</button>
+        <button class="tab" onclick="switchResultTab('gradcam')" id="tabGradcam">Grad-CAM</button>
+      </div>
+
+      <div id="resultScore">
+        <div class="card">
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:1rem;margin-bottom:1rem">
+            <div style="text-align:center">
+              <div style="font-size:0.75rem;color:#94a3b8;margin-bottom:4px">V4 model_f</div>
+              <div class="stat-box" style="padding:0.8rem" id="scoreFCard">
+                <div class="stat-value" style="font-size:1.4rem" id="scoreFP">-</div>
+                <div class="stat-label" id="scoreFLabel">-</div>
+              </div>
+            </div>
+            <div style="text-align:center">
+              <div style="font-size:0.75rem;color:#94a3b8;margin-bottom:4px">FB LN v2</div>
+              <div style="height:140px"><canvas id="scoreChart"></canvas></div>
+            </div>
+            <div style="text-align:center">
+              <div style="font-size:0.75rem;color:#94a3b8;margin-bottom:4px">V4 model_r</div>
+              <div class="stat-box" style="padding:0.8rem" id="scoreRCard">
+                <div class="stat-value" style="font-size:1.4rem" id="scoreRP">-</div>
+                <div class="stat-label" id="scoreRLabel">-</div>
+              </div>
+            </div>
+          </div>
+          <div id="scoreDivergenceHint" class="hidden" style="text-align:center;padding:0.5rem;border-radius:6px;margin-bottom:0.5rem;font-size:0.8rem"></div>
+          <div style="margin-top:0.5rem;text-align:center;font-size:0.8rem;color:#94a3b8" id="scoreInferenceTime"></div>
+        </div>
+      </div>
+
+      <div id="resultGradcam" class="hidden">
+        <div class="card" style="text-align:center">
+          <h3 style="margin-bottom:1rem">Grad-CAM Heatmap</h3>
+          <p style="color:#94a3b8;font-size:0.85rem;margin-bottom:1rem">Red/orange = model focus for detecting manipulation</p>
+          <div id="gradcamContainer" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:0.5rem">
+            <div><div style="font-size:0.75rem;color:#94a3b8;margin-bottom:4px">Input</div><div id="gcInputCol" style="background:rgba(0,0,0,0.3);border-radius:6px;padding:4px;min-height:100px"><div style="padding:2rem;color:#94a3b8;font-size:0.85rem">Click to load</div></div></div>
+            <div><div style="font-size:0.75rem;color:#94a3b8;margin-bottom:4px">Overlay</div><div id="gcOverlayCol" style="background:rgba(0,0,0,0.3);border-radius:6px;padding:4px;min-height:100px"><div style="padding:2rem;color:#94a3b8;font-size:0.85rem">Click to load</div></div></div>
+            <div><div style="font-size:0.75rem;color:#94a3b8;margin-bottom:4px">Heatmap</div><div id="gcHeatmapCol" style="background:rgba(0,0,0,0.3);border-radius:6px;padding:4px;min-height:100px"><div style="padding:2rem;color:#94a3b8;font-size:0.85rem">Click to load</div></div></div>
+          </div>
+          <button class="btn btn-secondary" id="loadGradcamBtn" onclick="loadGradcam()" style="margin-top:1rem"><svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg> Load Heatmap</button>
+        </div>
+      </div>
+    </div>
+
+      <!-- ATTACK TAB -->
+      <div id="resultAttack" class="hidden">
+        <div class="card">
+          <div style="display:flex;gap:1rem;align-items:center;margin-bottom:0.5rem">
+            <h3 style="margin:0">Attack</h3>
+            <div style="display:flex;background:rgba(0,0,0,0.3);border-radius:8px;padding:2px">
+              <button class="mode-btn mode-active" onclick="setAttackMode('heatmap')" id="modeHeatmap">Grad-CAM</button>
+              <button class="mode-btn" onclick="setAttackMode('asma')" id="modeASMA">ASMA</button>
+              <button class="mode-btn" onclick="setAttackMode('transfer')" id="modeTransfer">MI-FGSM</button>
+            </div>
+          </div>
+          <p style="color:#94a3b8;font-size:0.85rem;margin-bottom:1rem" id="attackDesc">Grad-CAM: attacked only on high-attention regions</p>
+
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:1rem;margin-bottom:1.5rem">
+            <div style="display:flex;flex-direction:column;gap:0.4rem">
+              <label style="font-size:0.8rem;color:#94a3b8">Epsilon</label>
+              <input type="range" id="epsilonSlider" min="1" max="24" value="8" step="1" oninput="document.getElementById('epsilonVal').textContent=this.value+'/255'">
+              <span style="font-size:0.75rem;color:#60a5fa" id="epsilonVal">8/255</span>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:0.4rem">
+              <label style="font-size:0.8rem;color:#94a3b8">Alpha</label>
+              <input type="range" id="alphaSlider" min="1" max="6" value="2" step="0.5" oninput="document.getElementById('alphaVal').textContent=this.value+'/255'">
+              <span style="font-size:0.75rem;color:#60a5fa" id="alphaVal">2/255</span>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:0.4rem">
+              <label style="font-size:0.8rem;color:#94a3b8">Steps</label>
+              <input type="range" id="stepsSlider" min="3" max="30" value="7" step="1" oninput="document.getElementById('stepsVal').textContent=this.value">
+              <span style="font-size:0.75rem;color:#60a5fa" id="stepsVal">7</span>
+            </div>
+          </div>
+
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-bottom:1rem">
+            <div id="heatmapControls">
+              <div style="display:flex;flex-direction:column;gap:0.4rem">
+                <label style="font-size:0.8rem;color:#94a3b8">Heatmap threshold</label>
+                <input type="range" id="thresholdSlider" min="0.1" max="0.8" value="0.3" step="0.05" oninput="document.getElementById('thresholdVal').textContent=this.value">
+                <span style="font-size:0.75rem;color:#60a5fa" id="thresholdVal">0.3</span>
+              </div>
+            </div>
+            <div id="asmaControls" class="hidden">
+              <div style="display:flex;flex-direction:column;gap:0.4rem">
+                <label style="font-size:0.8rem;color:#94a3b8">Top-k semantic regions</label>
+                <input type="range" id="topkSlider" min="1" max="7" value="3" step="1" oninput="document.getElementById('topkVal').textContent=this.value">
+                <span style="font-size:0.75rem;color:#a78bfa" id="topkVal">3</span>
+              </div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:0.4rem">
+              <label style="font-size:0.8rem;color:#94a3b8">Target</label>
+              <div id="targetAutoDisplay" style="background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.1);border-radius:8px;padding:0.5rem;font-size:0.85rem;text-align:center;color:#60a5fa">
+                自动
+              </div>
+            </div>
+            <div id="transferControls" class="hidden">
+              <div style="display:flex;flex-direction:column;gap:0.4rem">
+                <label style="font-size:0.8rem;color:#94a3b8">Momentum</label>
+                <input type="range" id="momentumSlider" min="0.5" max="1.5" value="1.0" step="0.1" oninput="document.getElementById('momentumVal').textContent=this.value">
+                <span style="font-size:0.75rem;color:#38bdf8" id="momentumVal">1.0</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="actions-row">
+            <button class="btn btn-danger" id="attackBtn" onclick="runAttack()" disabled>
+              <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+              Run Attack
+            </button>
+          </div>
+        </div>
+
+        <div id="attackLoading" class="hidden"><div class="card loading"><div class="spinner"></div><p style="color:#94a3b8" id="attackProgress">Running attack...</p></div></div>
+        <div id="attackError" class="hidden"><div class="error-box" id="attackErrorMessage"></div></div>
+
+        <div id="attackResults" class="hidden">
+          <div class="card" style="text-align:center">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;margin-bottom:1rem">
+              <div class="stat-box" style="padding:1.5rem">
+                <div style="font-size:0.8rem;color:#94a3b8;margin-bottom:0.5rem">Before Attack</div>
+                <div class="stat-value" style="font-size:2rem" id="attackBeforeProb">-</div>
+                <div class="stat-label" id="attackBeforeLabel">-</div>
+              </div>
+              <div class="stat-box" style="padding:1.2rem;border:2px solid rgba(99,102,241,0.4);background:rgba(99,102,241,0.08)" id="atkEnsembleCard">
+                <div style="font-size:0.8rem;color:#6366f1;margin-bottom:0.3rem">After Attack <strong style="color:#6366f1">★ Ensemble</strong></div>
+                <div class="stat-value" style="font-size:1.8rem" id="attackAfterProb">-</div>
+                <div class="stat-label" id="attackAfterLabel">-</div>
+              </div>
+            </div>
+            <!-- 多模型对比（攻击后） -->
+            <div style="margin-bottom:1rem">
+              <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:0.4rem">
+                <div class="stat-box" style="padding:0.6rem" id="atkFBCard">
+                  <div style="font-size:0.65rem;color:#94a3b8;font-weight:600">FB LN v2</div>
+                  <div class="stat-value" style="font-size:1rem" id="atkFBP">-</div>
+                </div>
+                <div class="stat-box" style="padding:0.6rem" id="atkFCard">
+                  <div style="font-size:0.65rem;color:#94a3b8;font-weight:600">V4 model_f</div>
+                  <div class="stat-value" style="font-size:1rem" id="atkFP">-</div>
+                </div>
+                <div class="stat-box" style="padding:0.6rem" id="atkRCard">
+                  <div style="font-size:0.65rem;color:#94a3b8;font-weight:600">V4 model_r</div>
+                  <div class="stat-value" style="font-size:1rem" id="atkRP">-</div>
+                </div>
+              </div>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:0.5rem;margin-bottom:1rem">
+              <div class="stat-box"><div class="stat-value" style="color:#60a5fa" id="attackSteps">-</div><div class="stat-label">Steps</div></div>
+              <div class="stat-box"><div class="stat-value" style="color:#f59e0b" id="attackEpsilon">-</div><div class="stat-label">Epsilon</div></div>
+              <div class="stat-box"><div class="stat-value" id="attackDelta">-</div><div class="stat-label">Delta P(Fake)</div></div>
+              <div class="stat-box"><div class="stat-value" style="font-size:0.9rem;color:#a78bfa" id="attackType">-</div><div class="stat-label">Type</div></div>
+            </div>
+          </div>
+          <div class="card" style="text-align:center">
+            <div style="display:flex;gap:0;margin-bottom:1rem;background:rgba(0,0,0,0.25);border-radius:8px;padding:3px;justify-content:center">
+              <button class="viz-btn viz-active" onclick="switchAdvViz('adv')" id="vizAdv">Adversarial</button>
+              <button class="viz-btn" onclick="switchAdvViz('mask')" id="vizMask">Mask</button>
+              <button class="viz-btn" onclick="switchAdvViz('diff')" id="vizDiff">Diff x5</button>
+            </div>
+            <img id="attackAdvImg" src="" alt="Adversarial" style="max-width:100%;max-height:400px;border-radius:8px">
+            <div class="actions-row" style="margin-top:1rem">
+              <button class="btn btn-primary" onclick="downloadAdvImage()"><svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg> Download</button>
+
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="actions-row">
+        <button class="btn btn-primary" onclick="downloadReport()">
+          <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-2m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+          Download Report
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BATCH MODE -->
+  <div id="batchMode" class="hidden">
+    <div class="card">
+      <div class="upload-zone" id="batchUploadZone" style="padding:2rem">
+        <div class="upload-icon"><svg width="32" height="32" fill="none" stroke="#3b82f6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path></svg></div>
+        <p style="font-size:1.1rem;font-weight:600">Select Multiple Images</p>
+        <p style="color:#94a3b8;font-size:0.9rem;margin-top:0.5rem" id="batchFileCount">No files selected</p>
+      </div>
+      <input type="file" id="batchFileInput" accept="image/*" multiple style="display:none">
+      <div id="batchPreview" class="hidden" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:1rem;justify-content:center"></div>
+      <div class="actions-row">
+        <button class="btn btn-success" id="batchAnalyzeBtn" disabled onclick="analyzeBatch()">
+          <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg>
+          Batch Analyze All
+        </button>
+        <button class="btn btn-danger" onclick="clearBatch()" style="opacity:0.7;padding:0.75rem 1rem">
+          <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+          Clear All
+        </button>
+      </div>
+    </div>
+    <div id="batchLoading" class="hidden" style="text-align:center;padding:2rem"><div class="spinner"></div><p style="color:#94a3b8;margin-top:1rem">Analyzing...</p></div>
+    <div id="batchError" class="hidden error-box"></div>
+    <div id="batchResults" class="hidden">
+      <div class="results-summary">
+        <div class="stat-box"><div class="stat-value" id="batchTotal">-</div><div class="stat-label">Total</div></div>
+        <div class="stat-box"><div class="stat-value" style="color:#ef4444" id="batchFake">-</div><div class="stat-label">Fake</div></div>
+        <div class="stat-box"><div class="stat-value" style="color:#22c55e" id="batchReal">-</div><div class="stat-label">Real</div></div>
+        <div class="stat-box"><div class="stat-value" style="color:#60a5fa" id="batchTotalTime">-</div><div class="stat-label">Time</div></div>
+      </div>
+      <div class="table-wrap"><table><thead><tr><th>File</th><th>Verdict</th><th>P(Fake)</th><th>Time</th></tr></thead><tbody id="batchTableBody"></tbody></table></div>
+    </div>
+  </div>
+</div>
+
+<script>
+var selectedFile=null, batchFiles=[], chart=null, lastResult=null, lastAdvResult=null;
+var currentAttackMode='heatmap';
+
+function switchMode(m){
+  document.getElementById('tabSingle').className='tab'+(m==='single'?' active':'');
+  document.getElementById('tabBatch').className='tab'+(m==='batch'?' active':'');
+  document.getElementById('singleMode').className=(m==='single'?'':'hidden');
+  document.getElementById('batchMode').className=(m==='batch'?'':'hidden');
+}
+
+function switchResultTab(t){
+  ['score','attack','gradcam'].forEach(function(x){
+    var tab=document.getElementById('tab'+x.charAt(0).toUpperCase()+x.slice(1));
+    if(tab) tab.className='tab'+(x===t?' active':'');
+    var panel=document.getElementById('result'+x.charAt(0).toUpperCase()+x.slice(1));
+    if(panel) panel.className=(x===t?'':'hidden');
+  });
+}
+
+var uz=document.getElementById('uploadZone'),fi=document.getElementById('fileInput');
+uz.onclick=function(){fi.click()};
+uz.ondragover=function(e){e.preventDefault();uz.classList.add('dragover')};
+uz.ondragleave=function(){uz.classList.remove('dragover')};
+uz.ondrop=function(e){e.preventDefault();uz.classList.remove('dragover');if(e.dataTransfer.files[0])handleFile(e.dataTransfer.files[0])};
+fi.onchange=function(e){if(e.target.files[0])handleFile(e.target.files[0])};
+
+function handleFile(f){
+  if(!f.type.startsWith('image/')){alert('Not an image');return}
+  selectedFile=f;lastResult=null;lastAdvResult=null;
+  document.getElementById('uploadPlaceholder').className='hidden';
+  var r=new FileReader();
+  r.onload=function(e){document.getElementById('previewArea').innerHTML='<img src="'+e.target.result+'" alt="Preview">';document.getElementById('previewArea').className=''};
+  r.readAsDataURL(f);
+  document.getElementById('analyzeBtn').disabled=false;
+  document.getElementById('resultSection').className='hidden';
+  document.getElementById('errorSection').className='hidden';
+  // 重置所有显示值
+  document.getElementById('verdictText').textContent='';
+  document.getElementById('confidenceText').innerHTML='';
+  document.getElementById('scoreFP').textContent='-';
+  document.getElementById('scoreFLabel').textContent='-';
+  document.getElementById('scoreRP').textContent='-';
+  document.getElementById('scoreRLabel').textContent='-';
+  document.getElementById('scoreDivergenceHint').className='hidden';
+  document.getElementById('attackBeforeProb').textContent='-';
+  document.getElementById('attackAfterProb').textContent='-';
+  document.getElementById('attackAfterLabel').textContent='-';
+  document.getElementById('atkFP').textContent='-';
+  document.getElementById('atkRP').textContent='-';
+  document.getElementById('atkFBP').textContent='-';
+  document.getElementById('attackAdvImg').src='';
+  document.getElementById('attackResults').className='hidden';
+}
+
+async function analyze(){
+  if(!selectedFile)return;
+  document.getElementById('loadingSection').className='';
+  document.getElementById('resultSection').className='hidden';
+  document.getElementById('errorSection').className='hidden';
+  var fd=new FormData();fd.append('file',selectedFile);
+  try{
+    // 只调用 Original 模型（FB LN v2），指纹分析异步加载
+    var r1 = await fetch('/predict',{method:'POST',body:fd}).then(function(r){return r.json()});
+    if(r1.error||r1.detail)throw new Error(r1.detail||'Failed');
+    lastResult=r1;
+    var isF=r1.verdict=='fake',box=document.getElementById('verdictBox');
+    box.className='result-verdict '+r1.verdict;
+    document.getElementById('verdictText').textContent=r1.verdict.toUpperCase();
+    document.getElementById('verdictText').style.color=isF?'#ef4444':'#22c55e';
+    var p=(r1.probability*100).toFixed(1);
+    document.getElementById('confidenceText').innerHTML='Confidence: <strong>'+(isF?p:(100-p))+'%</strong> &middot; P(Fake) = '+p+'%';
+    // Score：三模型并列
+    function pfColor(pf){return pf>=0.5?'#ef4444':'#22c55e'}
+    function pfLabel(pf){return pf>=0.5?'FAKE':'REAL'}
+    // FB LN v2 doughnut
+    document.getElementById('scoreInferenceTime').textContent='FB LN v2 · '+r1.inference_time.toFixed(2)+'s';
+    var ctx=document.getElementById('scoreChart').getContext('2d');
+    if(chart)chart.destroy();
+    chart=new Chart(ctx,{type:'doughnut',data:{labels:['Fake','Real'],datasets:[{data:[r1.probability*100,(1-r1.probability)*100],backgroundColor:['rgba(239,68,68,0.7)','rgba(34,197,94,0.7)'],borderColor:['#ef4444','#22c55e'],borderWidth:2}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}}}});
+    // V4 model_f
+    if(r1.v4_f_p!=null){
+      document.getElementById('scoreFP').textContent=(r1.v4_f_p*100).toFixed(1)+'%';
+      document.getElementById('scoreFP').style.color=pfColor(r1.v4_f_p);
+      document.getElementById('scoreFLabel').textContent=pfLabel(r1.v4_f_p);
+    }
+    // V4 model_r
+    if(r1.v4_r_p!=null){
+      document.getElementById('scoreRP').textContent=(r1.v4_r_p*100).toFixed(1)+'%';
+      document.getElementById('scoreRP').style.color=pfColor(r1.v4_r_p);
+      document.getElementById('scoreRLabel').textContent=pfLabel(r1.v4_r_p);
+    }
+    // 极端分歧标记
+    var divHint=document.getElementById('scoreDivergenceHint');
+    if(r1.v4_f_p!=null && r1.v4_r_p!=null){
+      var div=Math.abs(r1.v4_f_p-r1.v4_r_p);
+      if(div>0.7){
+        divHint.className='';
+        divHint.style.background='rgba(239,68,68,0.1)';
+        divHint.style.border='1px solid rgba(239,68,68,0.3)';
+        divHint.style.color='#fca5a5';
+        divHint.textContent='⚠ Divergence '+(div*100).toFixed(0)+'% — suspected attack';
+      }else{divHint.className='hidden';}
+    }else{divHint.className='hidden';}
+    switchResultTab('score');
+    document.getElementById('attackBtn').disabled=false;
+    document.getElementById('resultSection').className='';
+  }catch(err){
+    document.getElementById('errorMessage').textContent=err.message;
+    document.getElementById('errorSection').className='';
+  }
+  document.getElementById('loadingSection').className='hidden';
+}
+
+async function loadGradcam(){
+  if(!selectedFile)return;
+  document.getElementById('gcInputCol').innerHTML='<div style="padding:2rem"><div class="spinner" style="width:24px;height:24px"></div></div>';
+  document.getElementById('gcOverlayCol').innerHTML='<div style="padding:2rem"><div class="spinner" style="width:24px;height:24px"></div></div>';
+  document.getElementById('gcHeatmapCol').innerHTML='<div style="padding:2rem"><div class="spinner" style="width:24px;height:24px"></div></div>';
+  var fd=new FormData();fd.append('file',selectedFile);
+  try{
+    var r=await fetch('/analyze',{method:'POST',body:fd}),d=await r.json();
+    if(!r.ok)throw new Error('Failed');
+    document.getElementById('gcInputCol').innerHTML=d.image_b64?'<img src="data:image/png;base64,'+d.image_b64+'" style="width:100%;border-radius:6px">':'';
+    document.getElementById('gcOverlayCol').innerHTML=d.gradcam_b64?'<img src="data:image/png;base64,'+d.gradcam_b64+'" style="width:100%;border-radius:6px">':'<p style="color:#fca5a5;font-size:0.85rem">Failed</p>';
+    document.getElementById('gcHeatmapCol').innerHTML=d.heatmap_b64?'<img src="data:image/png;base64,'+d.heatmap_b64+'" style="width:100%;border-radius:6px">':'<p style="color:#fca5a5;font-size:0.85rem">Failed</p>';
+  }catch(err){
+    document.getElementById('gcOverlayCol').innerHTML='<p style="color:#fca5a5;font-size:0.85rem">Error</p>';
+    document.getElementById('gcHeatmapCol').innerHTML='<p style="color:#fca5a5;font-size:0.85rem">Error</p>';
+  }
+}
+
+function esc(t){return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+
+async function downloadReport(){
+  if(!selectedFile)return;
+  var fd=new FormData();fd.append('file',selectedFile);
+  try{
+    var r=await fetch('/report',{method:'POST',body:fd});
+    if(!r.ok)throw new Error('Failed');
+    var b=await r.blob(),url=URL.createObjectURL(b),a=document.createElement('a');
+    a.href=url;a.download=(selectedFile.name.replace(/\.[^.]+$/,'')||'image')+'_report.html';
+    document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(url);
+  }catch(err){document.getElementById('errorMessage').textContent=err.message;document.getElementById('errorSection').className=''}
+}
+
+// Batch
+var bz=document.getElementById('batchUploadZone'),bi=document.getElementById('batchFileInput');
+bz.onclick=function(){bi.click()};
+bz.ondragover=function(e){e.preventDefault();bz.classList.add('dragover')};
+bz.ondragleave=function(){bz.classList.remove('dragover')};
+bz.ondrop=function(e){e.preventDefault();bz.classList.remove('dragover');if(e.dataTransfer.files.length)addBatch(e.dataTransfer.files)};
+bi.onchange=function(e){if(e.target.files.length)addBatch(e.target.files)};
+
+function addBatch(files){for(var i=0;i<files.length;i++){if(files[i].type.startsWith('image/'))batchFiles.push(files[i])}updateBatch()}
+function updateBatch(){
+  document.getElementById('batchFileCount').textContent=batchFiles.length+' file(s) selected';
+  var pv=document.getElementById('batchPreview');pv.innerHTML='';pv.className=(batchFiles.length>0?'':'hidden');
+  for(var i=0;i<batchFiles.length;i++){
+    (function(idx){
+      var f=batchFiles[idx],img=document.createElement('img');
+      img.style.cssText='width:64px;height:64px;border-radius:8px;object-fit:cover;border:2px solid rgba(255,255,255,0.1);cursor:pointer';
+      img.title='Remove: '+f.name;
+      img.onclick=function(){batchFiles.splice(idx,1);updateBatch()};
+      var r=new FileReader();r.onload=function(e){img.src=e.target.result};r.readAsDataURL(f);
+      pv.appendChild(img);
+    })(i);
+  }
+  document.getElementById('batchAnalyzeBtn').disabled=batchFiles.length===0;
+}
+function clearBatch(){batchFiles=[];updateBatch()}
+
+async function analyzeBatch(){
+  if(batchFiles.length===0)return;
+  document.getElementById('batchLoading').className='';
+  document.getElementById('batchResults').className='hidden';
+  document.getElementById('batchError').className='hidden';
+  var fc=0,rc=0,ts=performance.now();
+  var tb=document.getElementById('batchTableBody');tb.innerHTML='';
+  for(var i=0;i<batchFiles.length;i++){
+    var f=batchFiles[i],fd=new FormData();fd.append('file',f),tr=document.createElement('tr');
+    try{
+      var r=await fetch('/predict',{method:'POST',body:fd}),d=await r.json();
+      if(!r.ok)throw new Error(d.detail||'Failed');
+      d.filename=f.name;
+      var p=(d.probability*100).toFixed(1),isF=d.verdict==='fake',bc=isF?'#ef4444':'#22c55e';
+      tr.innerHTML='<td>'+esc(f.name)+'</td><td><span class="badge '+(isF?'badge-fake':'badge-real')+'">'+d.verdict.toUpperCase()+'</span></td><td><span class="bar-bg"><span class="bar-fill" style="width:'+p+'%;background:'+bc+'"></span></span><span style="font-size:0.8rem;color:#94a3b8">'+p+'%</span></td><td style="color:#94a3b8;font-size:0.85rem">'+d.inference_time.toFixed(2)+'s</td>';
+      if(d.verdict==='fake')fc++;else rc++;
+    }catch(err){tr.innerHTML='<td>'+esc(f.name)+'</td><td colspan="3"><span style="color:#ef4444;font-size:0.85rem">'+esc(err.message)+'</span></td>'}
+    tb.appendChild(tr);
+  }
+  var tt=((performance.now()-ts)/1000).toFixed(2);
+  document.getElementById('batchTotal').textContent=batchFiles.length;
+  document.getElementById('batchFake').textContent=fc;
+  document.getElementById('batchReal').textContent=rc;
+  document.getElementById('batchTotalTime').textContent=tt+'s';
+  document.getElementById('batchResults').className='';
+  document.getElementById('batchLoading').className='hidden';
+}
+
+// Attack
+var currentAdvViz='adv';
+function switchAdvViz(mode){
+  currentAdvViz=mode;
+  document.getElementById('vizAdv').className='viz-btn'+(mode==='adv'?' viz-active':'');
+  document.getElementById('vizDiff').className='viz-btn'+(mode==='diff'?' viz-active':'');
+  // MI-FGSM 没有 mask，始终隐藏
+  var hasMask=currentAttackMode!=='transfer';
+  document.getElementById('vizMask').className='viz-btn'+(mode==='mask'?' viz-active':'')+(hasMask?'':' hidden');
+  if(!hasMask && mode==='mask'){currentAdvViz='adv';mode='adv';document.getElementById('vizAdv').className='viz-btn viz-active'}
+  if(!lastAdvResult)return;
+  var k='image_b64';
+  if(mode==='mask') k='mask_b64';
+  else if(mode==='diff') k='diff_b64';
+  var src=lastAdvResult[k]||lastAdvResult.image_b64;
+  document.getElementById('attackAdvImg').src='data:image/png;base64,'+src;
+  document.getElementById('attackAdvImg').alt=mode==='mask'&&!lastAdvResult.mask_b64?'No mask for this attack':mode;
+}
+function downloadAdvImage(){
+  if(!lastAdvResult)return;
+  var k='image_b64';
+  if(currentAdvViz==='mask') k='mask_b64';
+  else if(currentAdvViz==='diff') k='diff_b64';
+  var src=lastAdvResult[k]||lastAdvResult.image_b64;
+  var a=document.createElement('a');a.href='data:image/png;base64,'+src;
+  a.download='attack_'+currentAdvViz+'.png';a.click();
+}
+function setAttackMode(mode){
+  currentAttackMode=mode;
+  document.getElementById('modeHeatmap').className='mode-btn'+(mode==='heatmap'?' mode-active':'');
+  document.getElementById('modeASMA').className='mode-btn'+(mode==='asma'?' mode-active':'');
+  document.getElementById('modeTransfer').className='mode-btn'+(mode==='transfer'?' mode-active':'');
+  document.getElementById('heatmapControls').className=(mode==='heatmap'?'':'hidden');
+  document.getElementById('asmaControls').className=(mode==='asma'?'':'hidden');
+  document.getElementById('transferControls').className=(mode==='transfer'?'':'hidden');
+  // MI-FGSM 没有 mask
+  document.getElementById('vizMask').className='viz-btn'+(mode==='transfer'?' hidden':'');
+  if(mode==='transfer' && currentAdvViz==='mask') switchAdvViz('adv');
+}
+
+async function runAttack(){
+  if(!selectedFile)return;
+  document.getElementById('attackBtn').disabled=true;
+  document.getElementById('attackLoading').className='';
+  document.getElementById('attackResults').className='hidden';
+  document.getElementById('attackError').className='hidden';
+  var eps=document.getElementById('epsilonSlider').value;
+  var alpha=document.getElementById('alphaSlider').value;
+  var steps=document.getElementById('stepsSlider').value;
+  // 自动 Target：原图判 fake → reduce_fake，原图判 real → increase_fake
+  var target= lastResult && lastResult.verdict === 'fake' ? 'reduce_fake' : 'increase_fake';
+  document.getElementById('targetAutoDisplay').textContent = target === 'reduce_fake' ? '自动: Reduce Fake' : '自动: Increase Fake';
+  var fd=new FormData();fd.append('file',selectedFile);
+  var url;
+  if(currentAttackMode==='heatmap'){
+    var threshold=document.getElementById('thresholdSlider').value;
+    url='/attack?epsilon='+eps+'&alpha='+alpha+'&steps='+steps+'&threshold='+threshold+'&target='+target;
+  }else if(currentAttackMode==='transfer'){
+    var momentum=document.getElementById('momentumSlider').value;
+    url='/attack/transfer?epsilon='+eps+'&alpha='+alpha+'&steps='+steps+'&momentum='+momentum+'&target='+target;
+  }else{
+    var topk=document.getElementById('topkSlider').value;
+    url='/attack/asma?epsilon='+eps+'&alpha='+alpha+'&steps='+steps+'&top_k='+topk+'&target='+target;
+  }
+  try{
+    var r=await fetch(url,{method:'POST',body:fd}),d=await r.json();
+    if(!r.ok)throw new Error(d.detail||'Attack failed');
+    lastAdvResult=d;
+    function pfStyle(pf){return pf>=0.5?'#ef4444':'#22c55e'}
+    function pfLabel(pf){return pf>=0.5?'FAKE':'REAL'}
+    document.getElementById('attackBeforeProb').textContent=(d.p_fake_before*100).toFixed(1)+'%';
+    document.getElementById('attackBeforeProb').style.color=d.verdict_before==='fake'?'#ef4444':'#22c55e';
+    document.getElementById('attackBeforeLabel').textContent='Before: '+d.verdict_before.toUpperCase();
+    // ★ Ensemble：原图Fake → 信 model_f，原图 Real → 信 model_r
+    var origVerdict = d.verdict_before || (d.p_fake_before>=0.5?'fake':'real');
+    var ensP = null;
+    if(origVerdict==='fake' && d.v4_f_p!=null){
+      ensP = d.v4_f_p;
+    } else if(origVerdict==='real' && d.v4_r_p!=null){
+      ensP = d.v4_r_p;
+    } else if(d.v4_f_p!=null && d.v4_r_p!=null){
+      ensP = origVerdict==='fake' ? d.v4_f_p : d.v4_r_p;
+    } else if(d.v4_r_p!=null){ ensP = d.v4_r_p; }
+    else if(d.v4_f_p!=null){ ensP = d.v4_f_p; }
+    var ensLabel = origVerdict==='fake' ? 'model_f' : 'model_r';
+    document.getElementById('attackAfterProb').textContent=ensP!=null?(ensP*100).toFixed(1)+'%':'-';
+    document.getElementById('attackAfterProb').style.color=ensP!=null?pfStyle(ensP):'#94a3b8';
+    var ensVerdict = ensP!=null ? pfLabel(ensP) : '-';
+    document.getElementById('attackAfterLabel').innerHTML = ensP!=null ? (ensVerdict+' ('+ensLabel+')') : '-';
+    // V4 双模型数值
+    // FB LN v2 攻击后
+    document.getElementById('atkFBP').textContent=(d.p_fake_after*100).toFixed(1)+'%';
+    document.getElementById('atkFBP').style.color=pfStyle(d.p_fake_after);
+    document.getElementById('atkFBCard').style.border='1px solid rgba(255,255,255,0.08)';
+    document.getElementById('atkFBCard').style.background='rgba(0,0,0,0.2)';
+    if(d.v4_f_p!=null){
+      document.getElementById('atkFP').textContent=(d.v4_f_p*100).toFixed(1)+'%';
+      document.getElementById('atkFP').style.color=pfStyle(d.v4_f_p);
+    }
+    if(d.v4_r_p!=null){
+      document.getElementById('atkRP').textContent=(d.v4_r_p*100).toFixed(1)+'%';
+      document.getElementById('atkRP').style.color=pfStyle(d.v4_r_p);
+    }
+    document.getElementById('atkFCard').style.border='1px solid rgba(255,255,255,0.08)';
+    document.getElementById('atkFCard').style.background='rgba(0,0,0,0.2)';
+    document.getElementById('atkRCard').style.border='1px solid rgba(255,255,255,0.08)';
+    document.getElementById('atkRCard').style.background='rgba(0,0,0,0.2)';
+    document.getElementById('attackSteps').textContent=d.steps;
+    document.getElementById('attackEpsilon').textContent=eps+'/255';
+        var dp=((d.p_fake_after-d.p_fake_before)*100).toFixed(1);
+    document.getElementById('attackDelta').textContent=(dp>=0?'+':'')+dp+'%';
+    document.getElementById('attackDelta').style.color=dp<0?'#22c55e':'#ef4444';
+    document.getElementById('attackType').textContent=d.attack_type||'-';
+    document.getElementById('attackAdvImg').src='data:image/png;base64,'+d.image_b64;
+    document.getElementById('attackResults').className='';
+    // Mask 仅 heatmap/asma 有，mi_fgsm 没有
+    document.getElementById('vizMask').className='viz-btn'+(d.mask_b64?'':' hidden');
+    if(!d.mask_b64 && currentAdvViz==='mask') switchAdvViz('adv');
+    switchResultTab('attack');
+  }catch(err){
+    document.getElementById('attackErrorMessage').textContent=err.message;
+    document.getElementById('attackError').className='';
+  }
+  document.getElementById('attackLoading').className='hidden';
+  document.getElementById('attackBtn').disabled=false;
+}
+</script>
+</body>
+</html>
